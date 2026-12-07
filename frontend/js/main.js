@@ -1,297 +1,502 @@
 /* =========================================================
-   GTA VI Explorer — lógica da aplicação
+   GTA VI Explorer — frontend
    Autora: Letícia Souza dos Santos Chambó
 
-   Fluxo geral:
-   1. Ao abrir a página, carregarItens() faz uma requisição AJAX
-      (fetch) para data/itens.json e monta os cards.
-   2. A busca e o filtro de categoria atualizam a lista na hora,
-      usando os dados que já foram carregados.
-   3. Ao clicar em "Ver detalhes", carregarDetalhes(id) faz uma
-      NOVA requisição para data/detalhes/{id}.json e mostra o
-      resultado dentro de um modal do Bootstrap.
-   4. Em cada requisição há estados de carregando, vazio e erro
-      (com botão "Tentar novamente").
+   Consome a API própria (Node.js/Express) com fetch + async/await:
+   - GET  /itens?busca=&categoria=&ordem=   → listagem (pública)
+   - GET  /itens/:id                        → detalhes (pública)
+   - POST/PUT/DELETE /itens                 → exigem token JWT
+   - POST /auth/login, /auth/registro e GET /auth/me → sessão
    ========================================================= */
 
-// ---------- Endereços dos dados (duas fontes separadas) ----------
-const URL_ITENS = 'data/itens.json';
-const URL_DETALHES = 'data/detalhes/'; // + id + '.json'
+// Endereço da API (backend rodando com "npm run dev")
+const API_URL = 'http://localhost:3000';
+const CHAVE_TOKEN = 'gtavi_token';
 
 // ---------- Elementos da página ----------
-const listaItens = document.getElementById('lista-itens');
-const estadoLista = document.getElementById('estado-lista');
-const contador = document.getElementById('contador');
-const formFiltros = document.getElementById('form-filtros');
-const campoBusca = document.getElementById('campo-busca');
-const filtroCategoria = document.getElementById('filtro-categoria');
-const modalElemento = document.getElementById('modalDetalhes');
-const modalTitulo = document.getElementById('modalTitulo');
-const modalCorpo = document.getElementById('modalCorpo');
+const $ = seletor => document.querySelector(seletor);
+
+const listaItens = $('#lista-itens');
+const estadoLista = $('#estado-lista');
+const contador = $('#contador');
+const formFiltros = $('#form-filtros');
+const campoBusca = $('#campo-busca');
+const filtroCategoria = $('#filtro-categoria');
+const filtroOrdem = $('#filtro-ordem');
+
+const formLogin = $('#form-login');
+const formRegistro = $('#form-registro');
+const loginAlerta = $('#login-alerta');
+
+const formItem = $('#form-item');
+const itemTitulo = $('#itemTitulo');
+const itemAlerta = $('#item-alerta');
+const btnSalvarItem = $('#btn-salvar-item');
+
+const detalhesTitulo = $('#detalhesTitulo');
+const detalhesCorpo = $('#detalhesCorpo');
+
+// Modais do Bootstrap
+const modal = id => bootstrap.Modal.getOrCreateInstance(document.getElementById(id));
+const modalDetalhes = modal('modalDetalhes');
+const modalLogin = modal('modalLogin');
+const modalItem = modal('modalItem');
+const modalExcluir = modal('modalExcluir');
 
 // ---------- Estado da aplicação ----------
-let todosItens = [];         // itens recebidos da listagem
-let idDetalheAtual = null;   // item aberto no modal (evita mostrar resposta atrasada de outro item)
+let token = localStorage.getItem(CHAVE_TOKEN);
+let usuario = null;          // { id, nome, email } quando logado
+let itens = [];              // último resultado da listagem
+let itemEmEdicao = null;     // item sendo editado (null = novo)
+let itemParaExcluir = null;
 
-// ---------- Simulação para testes (parâmetros na URL) ----------
-// ?lento=1            -> espera 1,5 s antes de cada requisição (para ver o "carregando")
-// ?erro=lista         -> a 1ª requisição da listagem falha
-// ?erro=detalhes      -> a 1ª requisição de detalhes falha
-// ?erro=todos         -> as duas falham na 1ª tentativa
-// A falha acontece só na primeira tentativa, então "Tentar novamente" funciona.
-const parametros = new URLSearchParams(window.location.search);
-const modoLento = parametros.has('lento');
-const erroSimulado = parametros.get('erro');
-const falhasPendentes = {
-  lista: erroSimulado === 'lista' || erroSimulado === 'todos' || erroSimulado === '1',
-  detalhes: erroSimulado === 'detalhes' || erroSimulado === 'todos' || erroSimulado === '1'
+/* =========================================================
+   Utilitários
+   ========================================================= */
+
+// Escapa texto vindo da API antes de inserir no HTML (evita XSS)
+const escapar = texto => {
+  const div = document.createElement('div');
+  div.textContent = texto ?? '';
+  return div.innerHTML;
+};
+
+// Executa a função só depois que o usuário para de digitar
+const debounce = (funcao, espera = 300) => {
+  let temporizador;
+  return (...args) => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => funcao(...args), espera);
+  };
+};
+
+const classeCategoria = categoria =>
+  'badge-' + categoria.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+const formatarData = iso => new Date(iso).toLocaleDateString('pt-BR');
+
+const htmlAlerta = (mensagem, tipo = 'danger') => `
+  <div class="alert alert-${tipo}" role="alert">${mensagem}</div>`;
+
+/* =========================================================
+   Comunicação com a API
+   ========================================================= */
+
+// Erro com o status HTTP, para tratar cada caso (400, 401, 404, 500...)
+class ErroApi extends Error {
+  constructor(status, mensagem, detalhes = []) {
+    super(mensagem);
+    this.status = status;
+    this.detalhes = detalhes;
+  }
+}
+
+// Faz a requisição, envia o token (se houver) e devolve o JSON
+const api = async (caminho, { metodo = 'GET', corpo } = {}) => {
+  const cabecalhos = { 'Content-Type': 'application/json' };
+  if (token) cabecalhos.Authorization = `Bearer ${token}`;
+
+  let resposta;
+  try {
+    resposta = await fetch(`${API_URL}${caminho}`, {
+      method: metodo,
+      headers: cabecalhos,
+      body: corpo ? JSON.stringify(corpo) : undefined
+    });
+  } catch {
+    throw new ErroApi(0, 'Não foi possível conectar à API. Verifique se o backend está rodando (npm run dev).');
+  }
+
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) {
+    throw new ErroApi(resposta.status, dados.erro || `Erro ${resposta.status}`, dados.detalhes);
+  }
+  return dados;
+};
+
+// Mensagem amigável para cada tipo de erro
+const mensagemDeErro = erro => {
+  if (!(erro instanceof ErroApi)) return 'Ocorreu um erro inesperado.';
+  const detalhes = erro.detalhes?.length
+    ? `<ul class="mb-0 mt-1">${erro.detalhes.map(d => `<li>${escapar(d)}</li>`).join('')}</ul>`
+    : '';
+  const prefixos = {
+    400: 'Verifique os dados enviados',
+    401: 'Sessão inválida',
+    403: 'Ação não permitida',
+    404: 'Não encontrado',
+    500: 'Erro no servidor'
+  };
+  const prefixo = prefixos[erro.status] ?? (erro.status >= 500 ? prefixos[500] : '');
+  return `${prefixo ? `<strong>${prefixo}:</strong> ` : ''}${escapar(erro.message)}${detalhes}`;
+};
+
+// 401 em rota protegida → encerra a sessão e volta para o login
+const tratarNaoAutorizado = erro => {
+  if (erro instanceof ErroApi && erro.status === 401) {
+    encerrarSessao();
+    abrirLogin('Sua sessão expirou ou é inválida. Entre novamente para continuar.');
+    return true;
+  }
+  return false;
 };
 
 /* =========================================================
-   Funções utilitárias
+   Avisos (toasts do Bootstrap)
    ========================================================= */
 
-// Pausa a execução por alguns milissegundos (usada no modo lento)
-function esperar(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-// Faz uma requisição AJAX com fetch e devolve o JSON.
-// Se o servidor responder com erro (ex.: 404), lança uma exceção.
-async function buscarJSON(url, tipo) {
-  if (modoLento) await esperar(1500);
-
-  // Simulação de erro: troca o endereço por um arquivo que não existe
-  if (falhasPendentes[tipo]) {
-    falhasPendentes[tipo] = false;
-    url = url.replace('.json', '-inexistente.json');
-  }
-
-  const resposta = await fetch(url);
-  if (!resposta.ok) {
-    throw new Error(`HTTP ${resposta.status} ao acessar ${url}`);
-  }
-  return resposta.json();
-}
-
-// Escapa caracteres especiais para inserir texto com segurança no HTML
-function escapar(texto) {
-  const div = document.createElement('div');
-  div.textContent = texto;
-  return div.innerHTML;
-}
-
-// Remove acentos e deixa minúsculo para comparar textos na busca
-// Ex.: "Veículos" -> "veiculos"
-function normalizar(texto) {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
-// Gera a classe CSS da etiqueta de categoria. Ex.: "Veículos" -> "badge-veiculos"
-function classeCategoria(categoria) {
-  return 'badge-' + normalizar(categoria);
-}
+const mostrarToast = (mensagem, tipo = 'success') => {
+  const icones = { success: 'check-circle-fill', danger: 'exclamation-triangle-fill', info: 'info-circle-fill' };
+  const elemento = document.createElement('div');
+  elemento.className = `toast align-items-center text-bg-${tipo} border-0`;
+  elemento.setAttribute('role', tipo === 'danger' ? 'alert' : 'status');
+  elemento.innerHTML = `
+    <div class="d-flex">
+      <div class="toast-body"><i class="bi bi-${icones[tipo]} me-2" aria-hidden="true"></i>${mensagem}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar aviso"></button>
+    </div>`;
+  $('#area-toasts').appendChild(elemento);
+  elemento.addEventListener('hidden.bs.toast', () => elemento.remove());
+  bootstrap.Toast.getOrCreateInstance(elemento, { delay: 5000 }).show();
+};
 
 /* =========================================================
-   Estados da interface (carregando / vazio / erro)
+   Sessão (login, cadastro, sair)
    ========================================================= */
 
-function htmlCarregando(mensagem) {
-  return `
-    <div class="estado d-flex flex-column align-items-center justify-content-center text-center" role="status">
-      <div class="spinner-border text-danger mb-3" aria-hidden="true"></div>
-      <p class="mb-0">${escapar(mensagem)}</p>
-    </div>`;
-}
+// Mostra/oculta os elementos conforme o usuário esteja logado
+const atualizarInterfaceSessao = () => {
+  const logado = Boolean(usuario);
+  document.querySelectorAll('.so-logado').forEach(el => el.classList.toggle('d-none', !logado));
+  document.querySelectorAll('.so-visitante').forEach(el => el.classList.toggle('d-none', logado));
+  if (logado) {
+    $('#usuario-nome').textContent = usuario.nome;
+    $('#usuario-email').textContent = usuario.email;
+    $('#usuario-avatar').textContent = usuario.nome.trim().charAt(0).toUpperCase();
+  }
+  renderizarCards(); // os botões de editar/excluir dependem do usuário
+};
 
-function htmlVazio(mensagem) {
-  return `
-    <div class="alert alert-secondary text-center py-5" role="status">
-      <i class="bi bi-emoji-frown fs-1 d-block mb-2" aria-hidden="true"></i>
-      <p class="mb-0">${mensagem}</p>
-    </div>`;
-}
+const iniciarSessao = (novoToken, dadosUsuario) => {
+  token = novoToken;
+  usuario = dadosUsuario;
+  localStorage.setItem(CHAVE_TOKEN, token);
+  atualizarInterfaceSessao();
+};
 
-function htmlErro(mensagem) {
-  return `
-    <div class="alert alert-danger text-center py-4" role="alert">
-      <i class="bi bi-wifi-off fs-1 d-block mb-2" aria-hidden="true"></i>
-      <p class="fw-semibold mb-1">${escapar(mensagem)}</p>
-      <p class="small mb-3">Verifique sua conexão ou se o site está sendo executado por um servidor HTTP.</p>
-      <button type="button" class="btn btn-light btn-tentar-novamente">
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Tentar novamente
-      </button>
-    </div>`;
-}
+const encerrarSessao = () => {
+  token = null;
+  usuario = null;
+  localStorage.removeItem(CHAVE_TOKEN);
+  atualizarInterfaceSessao();
+};
+
+// Ao abrir a página, confere se o token salvo ainda é válido
+const restaurarSessao = async () => {
+  if (!token) return atualizarInterfaceSessao();
+  try {
+    usuario = await api('/auth/me');
+  } catch {
+    token = null;
+    localStorage.removeItem(CHAVE_TOKEN);
+  }
+  atualizarInterfaceSessao();
+};
+
+const abrirLogin = (mensagem = '') => {
+  loginAlerta.innerHTML = mensagem ? htmlAlerta(escapar(mensagem), 'warning') : '';
+  bootstrap.Tab.getOrCreateInstance($('#aba-entrar')).show();
+  modalLogin.show();
+};
+
+// Valida o formulário com as regras do HTML (required, minlength...) e mostra os erros
+const formularioValido = form => {
+  form.classList.add('was-validated');
+  return form.checkValidity();
+};
+
+const limparFormulario = form => {
+  form.reset();
+  form.classList.remove('was-validated');
+};
+
+const enviarAutenticacao = async (form, caminho, corpo, mensagemSucesso) => {
+  if (!formularioValido(form)) return;
+  const botao = form.querySelector('[type=submit]');
+  botao.disabled = true;
+  try {
+    const resposta = await api(caminho, { metodo: 'POST', corpo });
+    iniciarSessao(resposta.token, resposta.usuario);
+    limparFormulario(form);
+    modalLogin.hide();
+    mostrarToast(mensagemSucesso(resposta.usuario));
+  } catch (erro) {
+    loginAlerta.innerHTML = htmlAlerta(mensagemDeErro(erro));
+  } finally {
+    botao.disabled = false;
+  }
+};
+
+formLogin.addEventListener('submit', evento => {
+  evento.preventDefault();
+  enviarAutenticacao(formLogin, '/auth/login', {
+    email: $('#login-email').value.trim(),
+    senha: $('#login-senha').value
+  }, u => `Bem-vinda(o), ${escapar(u.nome)}!`);
+});
+
+formRegistro.addEventListener('submit', evento => {
+  evento.preventDefault();
+  enviarAutenticacao(formRegistro, '/auth/registro', {
+    nome: $('#registro-nome').value.trim(),
+    email: $('#registro-email').value.trim(),
+    senha: $('#registro-senha').value
+  }, u => `Conta criada! Bem-vinda(o), ${escapar(u.nome)}.`);
+});
+
+$('#btn-abrir-login').addEventListener('click', () => abrirLogin());
+$('#btn-sair').addEventListener('click', () => {
+  encerrarSessao();
+  mostrarToast('Você saiu da sua conta.', 'info');
+});
 
 /* =========================================================
-   1. LISTAGEM (primeira requisição AJAX)
+   Listagem (GET /itens com busca, categoria e ordem)
    ========================================================= */
 
-async function carregarItens() {
+const htmlCarregando = mensagem => `
+  <div class="estado d-flex flex-column align-items-center justify-content-center text-center" role="status">
+    <div class="spinner-border text-danger mb-3" aria-hidden="true"></div>
+    <p class="mb-0">${escapar(mensagem)}</p>
+  </div>`;
+
+// Monta a query string a partir dos campos de busca/filtro/ordem
+const montarQuery = () => {
+  const parametros = new URLSearchParams({ ordem: filtroOrdem.value });
+  const busca = campoBusca.value.trim();
+  if (busca) parametros.set('busca', busca);
+  if (filtroCategoria.value) parametros.set('categoria', filtroCategoria.value);
+  return parametros.toString();
+};
+
+const carregarItens = async () => {
   listaItens.innerHTML = '';
   contador.textContent = '';
   estadoLista.innerHTML = htmlCarregando('Carregando catálogo...');
-
   try {
-    todosItens = await buscarJSON(URL_ITENS, 'lista');
+    itens = await api(`/itens?${montarQuery()}`);
     estadoLista.innerHTML = '';
-    preencherCategorias();
-    aplicarFiltros();
+    renderizarCards();
+    atualizarSugestoesImagem();
   } catch (erro) {
-    console.error(erro);
-    estadoLista.innerHTML = htmlErro('Não foi possível carregar o catálogo.');
-    estadoLista.querySelector('.btn-tentar-novamente').addEventListener('click', carregarItens);
+    itens = [];
+    estadoLista.innerHTML = `
+      <div class="alert alert-danger text-center py-4" role="alert">
+        <i class="bi bi-wifi-off fs-1 d-block mb-2" aria-hidden="true"></i>
+        <p class="mb-3">${mensagemDeErro(erro)}</p>
+        <button type="button" class="btn btn-light" id="btn-tentar-novamente">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Tentar novamente
+        </button>
+      </div>`;
+    $('#btn-tentar-novamente').addEventListener('click', carregarItens);
   }
-}
+};
 
-// Cria as opções do <select> a partir das categorias presentes nos dados
-function preencherCategorias() {
-  const categorias = [...new Set(todosItens.map(item => item.categoria))].sort();
-  const selecionada = filtroCategoria.value;
+const ehDono = item => Boolean(usuario) && item.usuario_id === usuario.id;
 
-  filtroCategoria.innerHTML = '<option value="">Todas as categorias</option>';
-  categorias.forEach(categoria => {
-    const opcao = document.createElement('option');
-    opcao.value = categoria;
-    opcao.textContent = categoria;
-    filtroCategoria.appendChild(opcao);
-  });
-  filtroCategoria.value = selecionada;
-}
+const htmlImagem = (item, classe) => item.imagem
+  ? `<img src="${escapar(item.imagem)}" class="${classe}" alt="Imagem de ${escapar(item.titulo)} (${escapar(item.categoria)})" loading="lazy">`
+  : `<div class="${classe} imagem-vazia" role="img" aria-label="Item sem imagem"><i class="bi bi-image" aria-hidden="true"></i></div>`;
 
-// Monta os cards na tela (cada card é um <article>)
-function renderizarCards(itens) {
-  listaItens.innerHTML = itens.map(item => `
-    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
-      <article class="card card-item h-100 shadow-sm">
-        <img src="${escapar(item.imagem)}" class="card-img-top" alt="${escapar(item.alt)}" loading="lazy" width="1280" height="720">
-        <div class="card-body d-flex flex-column">
-          <span class="badge badge-categoria ${classeCategoria(item.categoria)} align-self-start mb-2">${escapar(item.categoria)}</span>
-          <h3 class="card-title h5">${escapar(item.titulo)}</h3>
-          <p class="card-text text-body-secondary small flex-grow-1">${escapar(item.resumo)}</p>
-          <button type="button" class="btn btn-neon btn-sm mt-2"
-                  data-bs-toggle="modal" data-bs-target="#modalDetalhes" data-id="${item.id}">
-            <i class="bi bi-eye" aria-hidden="true"></i> Ver detalhes
-            <span class="visually-hidden">de ${escapar(item.titulo)}</span>
+const htmlCard = item => `
+  <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+    <article class="card card-item h-100 shadow-sm">
+      ${htmlImagem(item, 'card-img-top')}
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          <span class="badge badge-categoria ${classeCategoria(item.categoria)}">${escapar(item.categoria)}</span>
+          ${ehDono(item) ? '<span class="badge text-bg-light">Seu item</span>' : ''}
+        </div>
+        <h3 class="card-title h5">${escapar(item.titulo)}</h3>
+        <p class="card-text text-body-secondary small flex-grow-1">${escapar(item.resumo)}</p>
+        <div class="d-flex gap-2 mt-2">
+          <button type="button" class="btn btn-neon btn-sm flex-grow-1" data-acao="detalhes" data-id="${item.id}">
+            <i class="bi bi-eye" aria-hidden="true"></i> Detalhes<span class="visually-hidden"> de ${escapar(item.titulo)}</span>
           </button>
-        </div>
-      </article>
-    </div>`).join('');
-}
-
-/* =========================================================
-   2. BUSCA E FILTRO (sem recarregar a página)
-   ========================================================= */
-
-function aplicarFiltros() {
-  const termo = normalizar(campoBusca.value.trim());
-  const categoria = filtroCategoria.value;
-
-  const filtrados = todosItens.filter(item => {
-    const combinaCategoria = !categoria || item.categoria === categoria;
-    const textoItem = normalizar(`${item.titulo} ${item.resumo} ${item.categoria}`);
-    const combinaBusca = !termo || textoItem.includes(termo);
-    return combinaCategoria && combinaBusca;
-  });
-
-  renderizarCards(filtrados);
-  contador.textContent = `Mostrando ${filtrados.length} de ${todosItens.length} itens.`;
-
-  if (filtrados.length === 0) {
-    const descricao = campoBusca.value.trim()
-      ? `para "<strong>${escapar(campoBusca.value.trim())}</strong>"`
-      : 'nesta categoria';
-    estadoLista.innerHTML = htmlVazio(`Nenhum item encontrado ${descricao}. Tente outro termo ou categoria.`);
-  } else {
-    estadoLista.innerHTML = '';
-  }
-}
-
-campoBusca.addEventListener('input', aplicarFiltros);
-filtroCategoria.addEventListener('change', aplicarFiltros);
-
-// Impede o envio do formulário (Enter) de recarregar a página
-formFiltros.addEventListener('submit', evento => evento.preventDefault());
-
-// Botão "Limpar": o reset limpa os campos; depois atualizamos a lista
-formFiltros.addEventListener('reset', () => setTimeout(aplicarFiltros, 0));
-
-/* =========================================================
-   3. DETALHES (nova requisição AJAX a cada item)
-   ========================================================= */
-
-async function carregarDetalhes(id) {
-  idDetalheAtual = id;
-  modalTitulo.textContent = 'Carregando...';
-  modalCorpo.innerHTML = htmlCarregando('Buscando detalhes do item...');
-
-  try {
-    const detalhe = await buscarJSON(`${URL_DETALHES}${id}.json`, 'detalhes');
-    if (id !== idDetalheAtual) return; // o usuário já abriu outro item
-    renderizarDetalhes(detalhe);
-  } catch (erro) {
-    if (id !== idDetalheAtual) return;
-    console.error(erro);
-    modalTitulo.textContent = 'Erro ao carregar';
-    modalCorpo.innerHTML = htmlErro('Não foi possível carregar os detalhes deste item.');
-    modalCorpo.querySelector('.btn-tentar-novamente').addEventListener('click', () => carregarDetalhes(id));
-  }
-}
-
-function renderizarDetalhes(detalhe) {
-  modalTitulo.textContent = detalhe.titulo;
-
-  const paragrafos = detalhe.descricao.map(p => `<p>${escapar(p)}</p>`).join('');
-  const ficha = detalhe.ficha.map(linha => `
-      <dt class="col-sm-5">${escapar(linha.rotulo)}</dt>
-      <dd class="col-sm-7">${escapar(linha.valor)}</dd>`).join('');
-  const curiosidades = detalhe.curiosidades.map(c => `<li>${escapar(c)}</li>`).join('');
-
-  modalCorpo.innerHTML = `
-    <article>
-      <figure class="mb-3">
-        <img src="${escapar(detalhe.imagem)}" class="detalhe-imagem rounded" alt="${escapar(detalhe.alt)}" width="1280" height="720">
-        <figcaption class="small text-body-secondary mt-1">Imagem: ${escapar(detalhe.fonte)}</figcaption>
-      </figure>
-      <span class="badge badge-categoria ${classeCategoria(detalhe.categoria)} mb-3">${escapar(detalhe.categoria)}</span>
-      <div class="row g-4">
-        <div class="col-12 col-md-7">
-          <h3 class="h6 text-uppercase texto-neon">Descrição</h3>
-          ${paragrafos}
-        </div>
-        <div class="col-12 col-md-5">
-          <h3 class="h6 text-uppercase texto-neon">Ficha</h3>
-          <dl class="row small mb-3">${ficha}</dl>
-          <h3 class="h6 text-uppercase texto-neon">Curiosidades</h3>
-          <ul class="small ps-3 mb-0">${curiosidades}</ul>
+          ${ehDono(item) ? `
+          <button type="button" class="btn btn-outline-light btn-sm" data-acao="editar" data-id="${item.id}">
+            <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Editar ${escapar(item.titulo)}</span>
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm" data-acao="excluir" data-id="${item.id}">
+            <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Excluir ${escapar(item.titulo)}</span>
+          </button>` : ''}
         </div>
       </div>
-    </article>`;
-}
+    </article>
+  </div>`;
 
-// Evento do Bootstrap disparado quando o modal vai abrir.
-// relatedTarget é o botão "Ver detalhes" clicado, que guarda o id em data-id.
-modalElemento.addEventListener('show.bs.modal', evento => {
-  const botao = evento.relatedTarget;
-  if (botao && botao.dataset.id) {
-    carregarDetalhes(Number(botao.dataset.id));
+const renderizarCards = () => {
+  listaItens.innerHTML = itens.map(htmlCard).join('');
+  if (estadoLista.querySelector('.alert-danger, .spinner-border')) return; // erro ou carregando
+  contador.textContent = `${itens.length} ${itens.length === 1 ? 'item encontrado' : 'itens encontrados'}.`;
+  estadoLista.innerHTML = itens.length ? '' : `
+    <div class="alert alert-secondary text-center py-5" role="status">
+      <i class="bi bi-emoji-frown fs-1 d-block mb-2" aria-hidden="true"></i>
+      Nenhum item encontrado. Tente outro termo ou categoria.
+    </div>`;
+};
+
+// Sugestões de imagens do projeto para o formulário (sem repetir)
+const atualizarSugestoesImagem = () => {
+  const imagens = [...new Set(itens.map(item => item.imagem).filter(Boolean))].sort();
+  $('#imagens-sugeridas').innerHTML = imagens.map(src => `<option value="${escapar(src)}">`).join('');
+};
+
+// Busca enquanto digita (com atraso) e ao trocar categoria/ordem
+campoBusca.addEventListener('input', debounce(carregarItens));
+filtroCategoria.addEventListener('change', carregarItens);
+filtroOrdem.addEventListener('change', carregarItens);
+formFiltros.addEventListener('submit', evento => evento.preventDefault());
+formFiltros.addEventListener('reset', () => setTimeout(carregarItens, 0));
+
+// Imagem quebrada → mostra o bloco "sem imagem"
+document.addEventListener('error', evento => {
+  const img = evento.target;
+  if (img.tagName === 'IMG') {
+    img.replaceWith(Object.assign(document.createElement('div'), {
+      className: `${img.className} imagem-vazia`,
+      innerHTML: '<i class="bi bi-image" aria-hidden="true"></i>'
+    }));
+  }
+}, true);
+
+/* =========================================================
+   Detalhes (GET /itens/:id)
+   ========================================================= */
+
+const abrirDetalhes = async id => {
+  detalhesTitulo.textContent = 'Carregando...';
+  detalhesCorpo.innerHTML = htmlCarregando('Buscando detalhes do item...');
+  modalDetalhes.show();
+  try {
+    const item = await api(`/itens/${id}`);
+    detalhesTitulo.textContent = item.titulo;
+    const paragrafos = (item.descricao || item.resumo)
+      .split(/\n+/).filter(Boolean).map(p => `<p>${escapar(p)}</p>`).join('');
+    detalhesCorpo.innerHTML = `
+      <article>
+        <figure class="mb-3">${htmlImagem(item, 'detalhe-imagem rounded')}</figure>
+        <span class="badge badge-categoria ${classeCategoria(item.categoria)} mb-3">${escapar(item.categoria)}</span>
+        ${paragrafos}
+        <p class="small text-body-secondary mb-0">
+          Cadastrado por <strong>${escapar(item.autor)}</strong> em ${formatarData(item.criado_em)}
+          ${item.atualizado_em !== item.criado_em ? `· atualizado em ${formatarData(item.atualizado_em)}` : ''}
+        </p>
+      </article>`;
+  } catch (erro) {
+    detalhesTitulo.textContent = 'Não foi possível abrir';
+    detalhesCorpo.innerHTML = htmlAlerta(mensagemDeErro(erro));
+  }
+};
+
+/* =========================================================
+   Cadastro e edição (POST / PUT) — mesmo formulário
+   ========================================================= */
+
+const camposItem = {
+  titulo: $('#item-titulo'),
+  categoria: $('#item-categoria'),
+  resumo: $('#item-resumo'),
+  descricao: $('#item-descricao'),
+  imagem: $('#item-imagem')
+};
+
+const abrirFormulario = (item = null) => {
+  itemEmEdicao = item;
+  limparFormulario(formItem);
+  itemAlerta.innerHTML = '';
+  itemTitulo.textContent = item ? `Editar: ${item.titulo}` : 'Novo item';
+  Object.entries(camposItem).forEach(([campo, input]) => { input.value = item?.[campo] ?? ''; });
+  modalItem.show();
+};
+
+formItem.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  if (!formularioValido(formItem)) {
+    itemAlerta.innerHTML = htmlAlerta('Corrija os campos destacados antes de salvar.', 'warning');
+    return;
+  }
+  const corpo = Object.fromEntries(Object.entries(camposItem).map(([campo, input]) => [campo, input.value.trim()]));
+  btnSalvarItem.disabled = true;
+  try {
+    const salvo = itemEmEdicao
+      ? await api(`/itens/${itemEmEdicao.id}`, { metodo: 'PUT', corpo })
+      : await api('/itens', { metodo: 'POST', corpo });
+    modalItem.hide();
+    mostrarToast(`"${escapar(salvo.titulo)}" ${itemEmEdicao ? 'atualizado' : 'cadastrado'} com sucesso!`);
+    await carregarItens();
+  } catch (erro) {
+    if (tratarNaoAutorizado(erro)) return modalItem.hide();
+    itemAlerta.innerHTML = htmlAlerta(mensagemDeErro(erro));
+  } finally {
+    btnSalvarItem.disabled = false;
+  }
+});
+
+$('#btn-novo-item').addEventListener('click', () => abrirFormulario());
+
+/* =========================================================
+   Exclusão (DELETE) com confirmação
+   ========================================================= */
+
+const abrirConfirmacao = item => {
+  itemParaExcluir = item;
+  $('#excluir-nome').textContent = item.titulo;
+  modalExcluir.show();
+};
+
+$('#btn-confirmar-exclusao').addEventListener('click', async evento => {
+  const botao = evento.currentTarget;
+  botao.disabled = true;
+  try {
+    await api(`/itens/${itemParaExcluir.id}`, { metodo: 'DELETE' });
+    modalExcluir.hide();
+    mostrarToast(`"${escapar(itemParaExcluir.titulo)}" foi excluído.`);
+    await carregarItens();
+  } catch (erro) {
+    modalExcluir.hide();
+    if (!tratarNaoAutorizado(erro)) mostrarToast(mensagemDeErro(erro), 'danger');
+  } finally {
+    botao.disabled = false;
   }
 });
 
 /* =========================================================
-   Navegação: no celular, fecha o menu ao clicar em um link
+   Cliques nos botões dos cards (delegação de eventos)
    ========================================================= */
-const menuPrincipal = document.getElementById('menuPrincipal');
-menuPrincipal.querySelectorAll('.nav-link').forEach(link => {
+
+listaItens.addEventListener('click', evento => {
+  const botao = evento.target.closest('[data-acao]');
+  if (!botao) return;
+  const item = itens.find(i => i.id === Number(botao.dataset.id));
+  const acoes = {
+    detalhes: () => abrirDetalhes(item.id),
+    editar: () => abrirFormulario(item),
+    excluir: () => abrirConfirmacao(item)
+  };
+  acoes[botao.dataset.acao]?.();
+});
+
+// No celular, fecha o menu ao clicar em um link ou botão dele
+const menuPrincipal = $('#menuPrincipal');
+menuPrincipal.querySelectorAll('.nav-link, .btn').forEach(link => {
   link.addEventListener('click', () => {
-    if (menuPrincipal.classList.contains('show')) {
-      bootstrap.Collapse.getOrCreateInstance(menuPrincipal).hide();
-    }
+    if (menuPrincipal.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(menuPrincipal).hide();
   });
 });
 
 /* =========================================================
    Início
    ========================================================= */
+restaurarSessao();
 carregarItens();
