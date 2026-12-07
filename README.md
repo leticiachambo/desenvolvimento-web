@@ -22,8 +22,8 @@ veículos e vestuário do estado de Leonida.
 O frontend (HTML, CSS, Bootstrap e JavaScript) consome uma **API REST própria** em Node.js/Express, que guarda os
 dados em um banco **MySQL**.
 
-> Este projeto continua o catálogo AJAX da atividade anterior. A versão antiga continua disponível na tag
-> [`v1-catalogo-ajax`](https://github.com/leticiachambo/desenvolvimento-web/tree/v1-catalogo-ajax).
+> Este projeto continua o catálogo AJAX da atividade anterior. A versão antiga continua disponível no commit
+> [`6bb4d1f`](https://github.com/leticiachambo/desenvolvimento-web/tree/6bb4d1fd89220c06ce0624be68366e253b75d848).
 
 ---
 
