@@ -4,6 +4,9 @@
 -- Como usar:  mysql -u root -p < banco.sql
 -- =========================================================
 
+-- Garante que os acentos sejam lidos corretamente em qualquer sistema
+SET NAMES utf8mb4;
+
 DROP DATABASE IF EXISTS gtavi_explorer;
 CREATE DATABASE gtavi_explorer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE gtavi_explorer;
