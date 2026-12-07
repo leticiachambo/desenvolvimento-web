@@ -1,0 +1,27 @@
+{
+  "name": "gtavi-explorer-api",
+  "version": "1.0.0",
+  "description": "API REST do GTA VI Explorer (Node.js + Express + MySQL + JWT)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js"
+  },
+  "author": "Letícia Souza dos Santos Chambó",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
