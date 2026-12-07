@@ -1,0 +1,19 @@
+# Dependências
+node_modules/
+
+# Segredos e configurações locais (NUNCA versionar)
+.env
+.env.*
+!.env.example
+
+# Chave de conta de serviço do Firebase (caso seja usada)
+key.json
+*serviceAccount*.json
+firebase-adminsdk*.json
+
+# Logs e arquivos do sistema
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
