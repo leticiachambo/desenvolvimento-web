@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="GTA VI Explorer — catálogo interativo de GTA VI: personagens, locais, veículos e vestuário do estado de Leonida.">
+  <meta name="description" content="GTA VI Explorer — catálogo full-stack de GTA VI: personagens, locais, veículos e vestuário do estado de Leonida.">
   <meta name="author" content="Letícia Souza dos Santos Chambó">
   <title>GTA VI Explorer | Leonida em detalhes</title>
 
@@ -17,7 +17,7 @@
 
   <!-- ===================== CABEÇALHO + NAVEGAÇÃO ===================== -->
   <header>
-    <nav class="navbar navbar-expand-md fixed-top navbar-dark bg-dark-subtle border-bottom border-secondary-subtle" aria-label="Navegação principal">
+    <nav class="navbar navbar-expand-lg fixed-top navbar-dark bg-dark-subtle border-bottom border-secondary-subtle" aria-label="Navegação principal">
       <div class="container">
         <a class="navbar-brand fw-bold" href="#inicio">
           <i class="bi bi-controller" aria-hidden="true"></i>
@@ -28,11 +28,30 @@
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="menuPrincipal">
-          <ul class="navbar-nav ms-auto">
+          <ul class="navbar-nav ms-auto align-items-lg-center">
             <li class="nav-item"><a class="nav-link" href="#inicio">Início</a></li>
             <li class="nav-item"><a class="nav-link" href="#catalogo">Catálogo</a></li>
             <li class="nav-item"><a class="nav-link" href="#sobre">Sobre o projeto</a></li>
           </ul>
+
+          <!-- Visitante: botão de entrar -->
+          <div class="so-visitante ms-lg-3 my-2 my-lg-0">
+            <button type="button" class="btn btn-neon" id="btn-abrir-login">
+              <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Entrar
+            </button>
+          </div>
+
+          <!-- Logado: dados do usuário + sair -->
+          <div class="so-logado d-none ms-lg-3 my-2 my-lg-0 d-flex align-items-center gap-2" id="area-usuario">
+            <span class="avatar" id="usuario-avatar" aria-hidden="true"></span>
+            <div class="lh-sm me-2">
+              <span class="d-block fw-semibold" id="usuario-nome"></span>
+              <small class="text-body-secondary" id="usuario-email"></small>
+            </div>
+            <button type="button" class="btn btn-outline-light btn-sm" id="btn-sair">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sair
+            </button>
+          </div>
         </div>
       </div>
     </nav>
@@ -48,8 +67,8 @@
             <p class="text-uppercase fw-semibold texto-neon mb-2">Bem-vindo a Leonida</p>
             <h1 id="titulo-principal" class="display-4 fw-bold"><span class="texto-neon">GTA VI</span> Explorer</h1>
             <p class="lead my-4">
-              Um catálogo interativo com os personagens, locais, veículos e estilos de <strong>Grand Theft Auto VI</strong>.
-              Busque, filtre por categoria e abra os detalhes de cada item sem recarregar a página.
+              Um catálogo colaborativo com os personagens, locais, veículos e estilos de <strong>Grand Theft Auto VI</strong>.
+              Explore livremente e, ao entrar com sua conta, cadastre, edite e exclua seus próprios itens.
             </p>
             <div class="d-flex flex-wrap gap-2">
               <a href="#catalogo" class="btn btn-neon btn-lg">
@@ -65,41 +84,56 @@
     <!-- ===================== 2. CATÁLOGO ===================== -->
     <section id="catalogo" class="py-5" aria-labelledby="titulo-catalogo">
       <div class="container">
-        <header class="mb-4">
-          <h2 id="titulo-catalogo" class="fw-bold">Catálogo</h2>
-          <p class="text-body-secondary mb-0">Os itens abaixo são carregados via AJAX a partir de <code>data/itens.json</code>.</p>
-        </header>
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+          <div>
+            <h2 id="titulo-catalogo" class="fw-bold mb-1">Catálogo</h2>
+            <p class="text-body-secondary mb-0">Itens carregados da API (<code>GET /itens</code>).</p>
+          </div>
+          <!-- Só aparece para quem está logado -->
+          <button type="button" class="btn btn-neon so-logado d-none" id="btn-novo-item">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Novo item
+          </button>
+        </div>
 
-        <!-- Formulário de busca e filtro -->
-        <form id="form-filtros" class="row g-3 align-items-end mb-4" role="search" aria-label="Buscar e filtrar itens do catálogo">
-          <div class="col-12 col-md-6 col-lg-5">
-            <label for="campo-busca" class="form-label">Buscar por nome ou descrição</label>
+        <!-- Busca, filtro e ordenação (enviados para a API pela query string) -->
+        <form id="form-filtros" class="row g-3 align-items-end mb-4" role="search" aria-label="Buscar, filtrar e ordenar itens">
+          <div class="col-12 col-md-6 col-lg-4">
+            <label for="campo-busca" class="form-label">Buscar por nome ou resumo</label>
             <div class="input-group">
               <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
               <input type="search" id="campo-busca" class="form-control" placeholder="Ex.: Lucia, Vice City, lancha..." autocomplete="off">
             </div>
           </div>
-          <div class="col-12 col-sm-8 col-md-4 col-lg-3">
+          <div class="col-6 col-md-3 col-lg-3">
             <label for="filtro-categoria" class="form-label">Categoria</label>
             <select id="filtro-categoria" class="form-select">
-              <option value="">Todas as categorias</option>
-              <!-- As demais opções são criadas pelo JavaScript a partir dos dados -->
+              <option value="">Todas</option>
+              <option>Personagens</option>
+              <option>Locais</option>
+              <option>Veículos</option>
+              <option>Vestuário</option>
             </select>
           </div>
-          <div class="col-12 col-sm-4 col-md-2 col-lg-2">
+          <div class="col-6 col-md-3 col-lg-3">
+            <label for="filtro-ordem" class="form-label">Ordenar por nome</label>
+            <select id="filtro-ordem" class="form-select">
+              <option value="asc">A → Z</option>
+              <option value="desc">Z → A</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-2">
             <button type="reset" class="btn btn-outline-light w-100">
               <i class="bi bi-x-circle" aria-hidden="true"></i> Limpar
             </button>
           </div>
         </form>
 
-        <!-- Contador de resultados (lido por leitores de tela quando muda) -->
         <p id="contador" class="text-body-secondary small" aria-live="polite"></p>
 
-        <!-- Área de estados: carregando / vazio / erro -->
+        <!-- Estados: carregando / vazio / erro -->
         <div id="estado-lista" aria-live="polite"></div>
 
-        <!-- Grid de cards (preenchido pelo JavaScript) -->
+        <!-- Cards montados pelo JavaScript -->
         <div id="lista-itens" class="row g-4"></div>
       </div>
     </section>
@@ -111,29 +145,25 @@
           <div class="col-12 col-lg-5">
             <h2 id="titulo-sobre" class="fw-bold">Sobre o projeto</h2>
             <p>
-              Este site foi desenvolvido como atividade da disciplina <strong>Desenvolvimento Web</strong>.
-              O objetivo é praticar HTML semântico, layout responsivo com Bootstrap 5 e requisições AJAX
-              com a <strong>Fetch API</strong>.
+              Aplicação full-stack desenvolvida para a Avaliação Final da disciplina <strong>Desenvolvimento Web</strong>
+              (UNEMAT — Campus Sinop). O frontend consome uma API própria em Node.js/Express com banco MySQL e
+              login por <strong>JWT</strong>.
             </p>
-            <p class="mb-0">
-              <strong>Autora:</strong> Letícia Souza dos Santos Chambó
-            </p>
+            <p class="mb-0"><strong>Autora:</strong> Letícia Souza dos Santos Chambó</p>
           </div>
           <div class="col-12 col-lg-7">
             <h3 class="h5 mb-3">Perguntas frequentes</h3>
-            <!-- Componente interativo do Bootstrap: Accordion -->
             <div class="accordion" id="accordionSobre">
               <div class="accordion-item">
                 <h4 class="accordion-header">
                   <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">
-                    Como os dados são carregados?
+                    Preciso de conta para usar?
                   </button>
                 </h4>
                 <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#accordionSobre">
                   <div class="accordion-body">
-                    A listagem é obtida com <code>fetch("data/itens.json")</code>. Ao clicar em
-                    <em>Ver detalhes</em>, é feita uma <strong>nova requisição</strong> para
-                    <code>data/detalhes/{id}.json</code> e o resultado é mostrado em um modal.
+                    Não para explorar: a listagem, a busca e os detalhes são públicos. Para <strong>cadastrar, editar e
+                    excluir</strong> itens é preciso entrar. Cada usuário só altera os itens que ele mesmo cadastrou.
                   </div>
                 </div>
               </div>
@@ -146,10 +176,9 @@
                 <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#accordionSobre">
                   <div class="accordion-body">
                     <ul class="mb-0">
-                      <li>HTML5 semântico</li>
-                      <li>CSS próprio + Bootstrap 5.3 e Bootstrap Icons</li>
-                      <li>JavaScript puro (sem frameworks) com Fetch API</li>
-                      <li>Arquivos JSON locais servidos por HTTP</li>
+                      <li><strong>Frontend:</strong> HTML5 semântico, CSS, Bootstrap 5.3, JavaScript (Fetch API, async/await)</li>
+                      <li><strong>Backend:</strong> Node.js, Express 5, mysql2, JWT (jsonwebtoken), bcryptjs, cors, dotenv</li>
+                      <li><strong>Banco:</strong> MySQL com tabelas <code>usuarios</code> e <code>itens</code></li>
                     </ul>
                   </div>
                 </div>
@@ -162,24 +191,9 @@
                 </h4>
                 <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#accordionSobre">
                   <div class="accordion-body">
-                    Textos escritos para este projeto com base no site oficial e nos trailers de GTA VI divulgados
-                    pela <strong>Rockstar Games</strong>. As imagens são material oficial de divulgação da
-                    Rockstar Games, usadas apenas para fins educacionais.
-                  </div>
-                </div>
-              </div>
-              <div class="accordion-item">
-                <h4 class="accordion-header">
-                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">
-                    Como testar os estados de carregamento e erro?
-                  </button>
-                </h4>
-                <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#accordionSobre">
-                  <div class="accordion-body">
-                    Adicione <code>?lento=1</code> ao endereço para ver o indicador de carregamento por mais tempo,
-                    <code>?erro=lista</code> ou <code>?erro=detalhes</code> para simular uma falha na requisição
-                    e testar o botão <em>Tentar novamente</em>. Buscar um termo inexistente (ex.: <code>xyz</code>)
-                    mostra a mensagem de nenhum resultado.
+                    Os textos dos itens de exemplo foram escritos para este projeto com base no site oficial e nos trailers
+                    de GTA VI. As imagens são material oficial de divulgação da <strong>Rockstar Games</strong>, usadas apenas
+                    para fins educacionais.
                   </div>
                 </div>
               </div>
@@ -194,24 +208,20 @@
   <!-- ===================== RODAPÉ ===================== -->
   <footer class="py-4 border-top border-secondary-subtle">
     <div class="container text-center small text-body-secondary">
-      <p class="mb-1">&copy; 2026 Letícia Souza dos Santos Chambó — Desenvolvimento Web</p>
-      <p class="mb-0">
-        Projeto acadêmico sem fins lucrativos. GTA VI, imagens e marcas pertencem à Rockstar Games / Take-Two Interactive.
-      </p>
+      <p class="mb-1">&copy; 2026 Letícia Souza dos Santos Chambó — Desenvolvimento Web (UNEMAT)</p>
+      <p class="mb-0">Projeto acadêmico sem fins lucrativos. GTA VI, imagens e marcas pertencem à Rockstar Games / Take-Two Interactive.</p>
     </div>
   </footer>
 
-  <!-- ===================== MODAL DE DETALHES ===================== -->
-  <div class="modal fade" id="modalDetalhes" tabindex="-1" aria-labelledby="modalTitulo" aria-hidden="true">
+  <!-- ===================== MODAL: DETALHES ===================== -->
+  <div class="modal fade" id="modalDetalhes" tabindex="-1" aria-labelledby="detalhesTitulo" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="modalTitulo">Detalhes</h2>
+          <h2 class="modal-title h5" id="detalhesTitulo">Detalhes</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
         </div>
-        <div class="modal-body" id="modalCorpo" aria-live="polite">
-          <!-- Conteúdo carregado via AJAX -->
-        </div>
+        <div class="modal-body" id="detalhesCorpo" aria-live="polite"></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Fechar</button>
         </div>
@@ -219,8 +229,160 @@
     </div>
   </div>
 
+  <!-- ===================== MODAL: LOGIN / CADASTRO ===================== -->
+  <div class="modal fade" id="modalLogin" tabindex="-1" aria-labelledby="loginTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="loginTitulo">Acessar o GTA VI Explorer</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div id="login-alerta" aria-live="assertive"></div>
+
+          <ul class="nav nav-pills nav-fill mb-3" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="aba-entrar" data-bs-toggle="pill" data-bs-target="#painel-entrar" type="button" role="tab" aria-controls="painel-entrar" aria-selected="true">Entrar</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="aba-cadastrar" data-bs-toggle="pill" data-bs-target="#painel-cadastrar" type="button" role="tab" aria-controls="painel-cadastrar" aria-selected="false">Criar conta</button>
+            </li>
+          </ul>
+
+          <div class="tab-content">
+            <!-- Formulário de login -->
+            <div class="tab-pane fade show active" id="painel-entrar" role="tabpanel" aria-labelledby="aba-entrar">
+              <form id="form-login" novalidate>
+                <div class="mb-3">
+                  <label for="login-email" class="form-label">E-mail</label>
+                  <input type="email" id="login-email" class="form-control" required autocomplete="username">
+                  <div class="invalid-feedback">Informe um e-mail válido.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="login-senha" class="form-label">Senha</label>
+                  <input type="password" id="login-senha" class="form-control" required autocomplete="current-password">
+                  <div class="invalid-feedback">Informe a senha.</div>
+                </div>
+                <button type="submit" class="btn btn-neon w-100">Entrar</button>
+                <p class="small text-body-secondary mt-3 mb-0">
+                  Conta de demonstração: <code>admin@gtavi.com</code> / <code>vicecity123</code>
+                </p>
+              </form>
+            </div>
+
+            <!-- Formulário de cadastro -->
+            <div class="tab-pane fade" id="painel-cadastrar" role="tabpanel" aria-labelledby="aba-cadastrar">
+              <form id="form-registro" novalidate>
+                <div class="mb-3">
+                  <label for="registro-nome" class="form-label">Nome</label>
+                  <input type="text" id="registro-nome" class="form-control" required minlength="2" maxlength="100" autocomplete="name">
+                  <div class="invalid-feedback">O nome deve ter entre 2 e 100 caracteres.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="registro-email" class="form-label">E-mail</label>
+                  <input type="email" id="registro-email" class="form-control" required maxlength="150" autocomplete="email">
+                  <div class="invalid-feedback">Informe um e-mail válido.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="registro-senha" class="form-label">Senha</label>
+                  <input type="password" id="registro-senha" class="form-control" required minlength="6" autocomplete="new-password" aria-describedby="registro-senha-ajuda">
+                  <div id="registro-senha-ajuda" class="form-text">Mínimo de 6 caracteres.</div>
+                  <div class="invalid-feedback">A senha deve ter pelo menos 6 caracteres.</div>
+                </div>
+                <button type="submit" class="btn btn-neon w-100">Criar conta e entrar</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CADASTRAR / EDITAR ITEM ===================== -->
+  <div class="modal fade" id="modalItem" tabindex="-1" aria-labelledby="itemTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <form class="modal-content" id="form-item" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="itemTitulo">Novo item</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div id="item-alerta" aria-live="assertive"></div>
+          <div class="row g-3">
+            <div class="col-12 col-md-8">
+              <label for="item-titulo" class="form-label">Título *</label>
+              <input type="text" id="item-titulo" class="form-control" required minlength="2" maxlength="100">
+              <div class="invalid-feedback">O título deve ter entre 2 e 100 caracteres.</div>
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="item-categoria" class="form-label">Categoria *</label>
+              <select id="item-categoria" class="form-select" required>
+                <option value="">Selecione...</option>
+                <option>Personagens</option>
+                <option>Locais</option>
+                <option>Veículos</option>
+                <option>Vestuário</option>
+              </select>
+              <div class="invalid-feedback">Escolha uma categoria.</div>
+            </div>
+            <div class="col-12">
+              <label for="item-resumo" class="form-label">Resumo *</label>
+              <textarea id="item-resumo" class="form-control" rows="2" required minlength="10" maxlength="255" aria-describedby="item-resumo-ajuda"></textarea>
+              <div id="item-resumo-ajuda" class="form-text">Entre 10 e 255 caracteres. Aparece no card.</div>
+              <div class="invalid-feedback">O resumo deve ter entre 10 e 255 caracteres.</div>
+            </div>
+            <div class="col-12">
+              <label for="item-descricao" class="form-label">Descrição completa</label>
+              <textarea id="item-descricao" class="form-control" rows="5" maxlength="5000" aria-describedby="item-descricao-ajuda"></textarea>
+              <div id="item-descricao-ajuda" class="form-text">Opcional. Use uma linha em branco para separar parágrafos.</div>
+              <div class="invalid-feedback">A descrição deve ter no máximo 5000 caracteres.</div>
+            </div>
+            <div class="col-12">
+              <label for="item-imagem" class="form-label">Imagem</label>
+              <input type="text" id="item-imagem" class="form-control" maxlength="255" list="imagens-sugeridas"
+                     pattern="(https?://|img/).+" aria-describedby="item-imagem-ajuda">
+              <datalist id="imagens-sugeridas"></datalist>
+              <div id="item-imagem-ajuda" class="form-text">Opcional. URL (https://...) ou caminho de uma imagem do projeto (img/...).</div>
+              <div class="invalid-feedback">Use uma URL começando com http(s):// ou um caminho começando com img/.</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-neon" id="btn-salvar-item">
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Salvar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CONFIRMAR EXCLUSÃO ===================== -->
+  <div class="modal fade" id="modalExcluir" tabindex="-1" aria-labelledby="excluirTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="excluirTitulo">Excluir item</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-0">Tem certeza que deseja excluir <strong id="excluir-nome"></strong>? Essa ação não pode ser desfeita.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="btn-confirmar-exclusao">
+            <i class="bi bi-trash" aria-hidden="true"></i> Excluir
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Avisos (toasts) -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="area-toasts" aria-live="polite" aria-atomic="true"></div>
+
   <!-- Bootstrap JS (inclui Popper) e script da aplicação -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

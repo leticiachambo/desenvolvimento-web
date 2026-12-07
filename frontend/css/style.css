@@ -1,5 +1,5 @@
 /* =========================================================
-   Estilos próprios — GTA VI Explorer
+   Estilos próprios — GTA VI Explorer (frontend)
    (complementam o Bootstrap 5; o layout usa o grid dele)
    ========================================================= */
 
@@ -7,6 +7,9 @@
   --neon-rosa: #ff4fa3;
   --neon-roxo: #9b5cff;
   --neon-laranja: #ffb35c;
+  /* Tons mais escuros para fundos com texto branco (contraste ≥ 4,5:1 — WCAG AA) */
+  --rosa-botao: #d1206f;
+  --roxo-botao: #7b3fe0;
   --fundo-escuro: #0f0b16;
   --altura-navbar: 64px;
 }
@@ -33,14 +36,23 @@ body {
 /* Botão principal no tema do site */
 .btn-neon {
   --bs-btn-color: #fff;
-  --bs-btn-bg: var(--neon-rosa);
-  --bs-btn-border-color: var(--neon-rosa);
+  --bs-btn-bg: var(--rosa-botao);
+  --bs-btn-border-color: var(--rosa-botao);
   --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: var(--neon-roxo);
-  --bs-btn-hover-border-color: var(--neon-roxo);
-  --bs-btn-active-bg: var(--neon-roxo);
-  --bs-btn-active-border-color: var(--neon-roxo);
+  --bs-btn-hover-bg: var(--roxo-botao);
+  --bs-btn-hover-border-color: var(--roxo-botao);
+  --bs-btn-active-bg: var(--roxo-botao);
+  --bs-btn-active-border-color: var(--roxo-botao);
+  --bs-btn-disabled-bg: var(--rosa-botao);
+  --bs-btn-disabled-border-color: var(--rosa-botao);
   --bs-btn-focus-shadow-rgb: 255, 79, 163;
+}
+
+/* Abas do login no tema do site */
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--rosa-botao);
+  --bs-nav-link-color: var(--neon-laranja);
+  --bs-nav-link-hover-color: #fff;
 }
 
 /* Navbar com leve transparência */
@@ -90,10 +102,10 @@ body {
 
 /* Cores das etiquetas por categoria */
 .badge-categoria { font-weight: 600; }
-.badge-personagens { background-color: var(--neon-rosa); }
-.badge-locais      { background-color: #2bb3a3; }
-.badge-veiculos    { background-color: var(--neon-roxo); }
-.badge-vestuario   { background-color: #e08a1e; }
+.badge-personagens { background-color: var(--rosa-botao); }
+.badge-locais      { background-color: #13796f; }
+.badge-veiculos    { background-color: var(--roxo-botao); }
+.badge-vestuario   { background-color: #a85a00; }
 
 /* ---------- Modal de detalhes ---------- */
 .modal-content {
@@ -105,6 +117,44 @@ body {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   width: 100%;
+}
+
+/* Bloco exibido quando o item não tem imagem (ou ela não carregou) */
+.imagem-vazia {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  color: rgba(255, 255, 255, .55);
+  background: linear-gradient(135deg, #2a1838, #3b1430 60%, #4a2a12);
+}
+
+/* Avatar com a inicial do usuário logado */
+.avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, var(--neon-rosa), var(--neon-roxo));
+  flex-shrink: 0;
+}
+
+/* Foco visível para quem navega pelo teclado */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.nav-link:focus-visible {
+  outline: 3px solid var(--neon-laranja);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 /* Área dos estados (carregando/vazio/erro) */
