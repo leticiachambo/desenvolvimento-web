@@ -128,7 +128,7 @@ Abra o arquivo `.env` e preencha:
 
 | Variável | O que colocar |
 |---|---|
-| `DB_USER` / `DB_PASSWORD` | Usuário e senha do seu MySQL (ex.: `root` e a sua senha) |
+| `DB_USER` / `DB_PASSWORD` | Usuário e senha do seu MySQL (ex.: `root` e a sua senha). **Se a senha tiver `#` ou espaços, coloque entre aspas:** `DB_PASSWORD="minha#senha"` |
 | `JWT_SECRET` | Um texto longo e aleatório. Para gerar um: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `CORS_ORIGIN` | Endereços do frontend. O padrão já aceita as portas `5500` e `8000` |
 
@@ -136,7 +136,9 @@ Depois, inicie a API:
 ```bash
 npm run dev
 ```
-Deve aparecer `API rodando em http://localhost:3000`. Para conferir, abra <http://localhost:3000/itens> no navegador.
+Devem aparecer `API rodando em http://localhost:3000` e `Conectado ao MySQL (banco "gtavi_explorer")`. Se aparecer
+"Não foi possível conectar ao MySQL", confira o usuário e a senha no `.env`. Para conferir a API, abra
+<http://localhost:3000/itens> no navegador.
 
 ### 4. Abrir o frontend
 O frontend é separado do backend e precisa ser servido por HTTP. Em **outro terminal**, na raiz do projeto, use **uma** das opções:

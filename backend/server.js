@@ -4,6 +4,7 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/auth.js';
 import itensRoutes from './routes/itens.js';
+import { testarConexao } from './db/mysql.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,4 +30,7 @@ app.use((err, req, res, next) => {
   res.status(500).json({ erro: 'Erro interno do servidor' });
 });
 
-app.listen(PORT, () => console.log(`API rodando em http://localhost:${PORT}`));
+app.listen(PORT, () => {
+  console.log(`API rodando em http://localhost:${PORT}`);
+  testarConexao();
+});
