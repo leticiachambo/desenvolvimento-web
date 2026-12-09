@@ -215,8 +215,21 @@ const abrirLogin = (mensagem = '') => {
   modalLogin.show();
 };
 
+// O "required" e o "minlength" do HTML aceitam "   ", mas o valor é enviado com trim()
+// e a API recusaria. Aqui o campo só vale se tiver o mínimo de caracteres sem contar os espaços.
+const CAMPOS_DE_TEXTO = 'input[type="text"][required], textarea[required]';
+const conferirEspacos = campo => {
+  const minimo = Math.max(campo.minLength, 1);
+  const soEspacos = campo.value !== '' && campo.value.trim().length < minimo;
+  campo.setCustomValidity(soEspacos ? 'Preencha com texto, não apenas espaços.' : '');
+};
+document.addEventListener('input', evento => {
+  if (evento.target.matches(CAMPOS_DE_TEXTO)) conferirEspacos(evento.target);
+});
+
 // Valida o formulário com as regras do HTML (required, minlength...) e mostra os erros
 const formularioValido = form => {
+  form.querySelectorAll(CAMPOS_DE_TEXTO).forEach(conferirEspacos);
   form.classList.add('was-validated');
   return form.checkValidity();
 };
