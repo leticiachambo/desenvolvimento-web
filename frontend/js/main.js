@@ -114,8 +114,9 @@ const api = async (caminho, { metodo = 'GET', corpo } = {}) => {
   return dados;
 };
 
-// Mensagem amigável para cada tipo de erro
-const mensagemDeErro = erro => {
+// Mensagem amigável para cada tipo de erro.
+// "prefixosDaTela" troca o rótulo em uma tela específica (no login, 401 é senha errada, não sessão vencida)
+const mensagemDeErro = (erro, prefixosDaTela = {}) => {
   if (!(erro instanceof ErroApi)) return 'Ocorreu um erro inesperado.';
   const detalhes = erro.detalhes?.length
     ? `<ul class="mb-0 mt-1">${erro.detalhes.map(d => `<li>${escapar(d)}</li>`).join('')}</ul>`
@@ -125,7 +126,8 @@ const mensagemDeErro = erro => {
     401: 'Sessão inválida',
     403: 'Ação não permitida',
     404: 'Não encontrado',
-    500: 'Erro no servidor'
+    500: 'Erro no servidor',
+    ...prefixosDaTela
   };
   const prefixo = prefixos[erro.status] ?? (erro.status >= 500 ? prefixos[500] : '');
   return `${prefixo ? `<strong>${prefixo}:</strong> ` : ''}${escapar(erro.message)}${detalhes}`;
@@ -235,7 +237,7 @@ const enviarAutenticacao = async (form, caminho, corpo, mensagemSucesso) => {
     modalLogin.hide();
     mostrarToast(mensagemSucesso(resposta.usuario));
   } catch (erro) {
-    loginAlerta.innerHTML = htmlAlerta(mensagemDeErro(erro));
+    loginAlerta.innerHTML = htmlAlerta(mensagemDeErro(erro, { 401: 'Não foi possível entrar' }));
   } finally {
     botao.disabled = false;
   }
