@@ -54,12 +54,11 @@ let itemParaExcluir = null;
    Utilitários
    ========================================================= */
 
-// Escapa texto vindo da API antes de inserir no HTML (evita XSS)
-const escapar = texto => {
-  const div = document.createElement('div');
-  div.textContent = texto ?? '';
-  return div.innerHTML;
-};
+// Escapa texto vindo da API antes de inserir no HTML (evita XSS).
+// Troca também as aspas, porque alguns valores vão dentro de atributos (src, alt, value):
+// sem isso, um título com " fecharia o atributo e poderia injetar código na página.
+const ENTIDADES_HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapar = texto => String(texto ?? '').replace(/[&<>"']/g, caractere => ENTIDADES_HTML[caractere]);
 
 // Executa a função só depois que o usuário para de digitar
 const debounce = (funcao, espera = 300) => {
