@@ -43,6 +43,15 @@ const modalLogin = modal('modalLogin');
 const modalItem = modal('modalItem');
 const modalExcluir = modal('modalExcluir');
 
+// Fecha um modal e só depois executa a ação. Abrir outro modal (como o login) enquanto
+// este ainda está fechando faz o Bootstrap liberar a rolagem da página por baixo.
+const depoisDeFechar = (id, acao) => {
+  const elemento = document.getElementById(id);
+  if (!elemento.classList.contains('show')) return acao();
+  elemento.addEventListener('hidden.bs.modal', acao, { once: true });
+  modal(id).hide();
+};
+
 // ---------- Estado da aplicação ----------
 let token = localStorage.getItem(CHAVE_TOKEN);
 let usuario = null;          // { id, nome, email } quando logado
@@ -463,7 +472,7 @@ formItem.addEventListener('submit', async evento => {
     mostrarToast(`"${escapar(salvo.titulo)}" ${itemEmEdicao ? 'atualizado' : 'cadastrado'} com sucesso!`);
     await carregarItens();
   } catch (erro) {
-    if (tratarNaoAutorizado(erro)) return modalItem.hide();
+    if (ehNaoAutorizado(erro)) return depoisDeFechar('modalItem', () => tratarNaoAutorizado(erro));
     itemAlerta.innerHTML = htmlAlerta(mensagemDeErro(erro));
   } finally {
     btnSalvarItem.disabled = false;
@@ -491,8 +500,9 @@ $('#btn-confirmar-exclusao').addEventListener('click', async evento => {
     mostrarToast(`"${escapar(itemParaExcluir.titulo)}" foi excluído.`);
     await carregarItens();
   } catch (erro) {
-    modalExcluir.hide();
-    if (!tratarNaoAutorizado(erro)) mostrarToast(mensagemDeErro(erro), 'danger');
+    depoisDeFechar('modalExcluir', () => {
+      if (!tratarNaoAutorizado(erro)) mostrarToast(mensagemDeErro(erro), 'danger');
+    });
   } finally {
     botao.disabled = false;
   }
