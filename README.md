@@ -151,6 +151,33 @@ O frontend é separado do backend e precisa ser servido por HTTP. Em **outro ter
 > Se usar outra porta, adicione o endereço em `CORS_ORIGIN` no `.env` e reinicie a API.
 > O endereço da API usado pelo frontend fica no início de `frontend/js/main.js` (`API_URL`).
 
+Abra <http://localhost:5500> e entre com `admin@gtavi.com` / `vicecity123`.
+
+### 5. Ligar de novo nos próximos dias
+Depois da primeira instalação, os passos 1 a 3 (banco, `npm install` e `.env`) **não precisam ser repetidos**.
+Basta garantir que o MySQL está ligado (normalmente ele inicia com o computador) e abrir **dois terminais**:
+
+| Terminal | Pasta | Comando | Deixe aberto enquanto usa |
+|---|---|---|---|
+| 1 — API | `backend` | `npm run dev` | ✅ |
+| 2 — Site | raiz do projeto (onde ficam `backend` e `frontend`) | `npx serve -l 5500 frontend` | ✅ |
+
+Depois, abra <http://localhost:5500>. Para desligar, aperte **Ctrl+C** em cada terminal.
+
+> **Dica no Windows:** para abrir o terminal já dentro da pasta certa, entre nela pelo Explorador de Arquivos,
+> clique na barra de endereço, digite `cmd` e aperte **Enter**.
+
+### Problemas comuns (Windows)
+
+| Sintoma | Solução |
+|---|---|
+| Ao digitar `npm ...`, aparece um texto de script (`if ! [ -x "$NODE_EXE" ]...`) ou o terminal fecha | Use `npm.cmd` e `npx.cmd` no lugar de `npm` e `npx`. Ex.: `npm.cmd run dev` e `npx.cmd serve -l 5500 frontend` |
+| `Não foi possível conectar ao MySQL: Access denied` | Usuário ou senha errados no `.env`. Se a senha tiver `#`, coloque entre aspas: `DB_PASSWORD="minha#senha"` |
+| Login dá "Erro no servidor" e o terminal mostra `secretOrPrivateKey must have a value` | O `JWT_SECRET` está vazio. Preencha no `.env`, ou rode na pasta `backend`: `echo JWT_SECRET=um-texto-longo-qualquer>> .env`. Depois reinicie a API (Ctrl+C e `npm run dev`) |
+| O site mostra "Não foi possível conectar à API" | O terminal da API foi fechado. Rode `npm run dev` de novo na pasta `backend` |
+| Alterei o `.env` e nada mudou | O `nodemon` não percebe mudanças no `.env`. Reinicie a API (Ctrl+C e `npm run dev`) |
+| O Bloco de Notas salvou como `.env.txt` | Salve de novo escolhendo **Tipo: Todos os arquivos** e o nome exato `.env` |
+
 ---
 
 ## Endpoints da API
