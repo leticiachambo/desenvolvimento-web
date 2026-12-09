@@ -131,14 +131,14 @@ const mensagemDeErro = erro => {
   return `${prefixo ? `<strong>${prefixo}:</strong> ` : ''}${escapar(erro.message)}${detalhes}`;
 };
 
+const ehNaoAutorizado = erro => erro instanceof ErroApi && erro.status === 401;
+
 // 401 em rota protegida → encerra a sessão e volta para o login
 const tratarNaoAutorizado = erro => {
-  if (erro instanceof ErroApi && erro.status === 401) {
-    encerrarSessao();
-    abrirLogin('Sua sessão expirou ou é inválida. Entre novamente para continuar.');
-    return true;
-  }
-  return false;
+  if (!ehNaoAutorizado(erro)) return false;
+  encerrarSessao();
+  abrirLogin('Sua sessão expirou ou é inválida. Entre novamente para continuar.');
+  return true;
 };
 
 /* =========================================================
@@ -196,9 +196,13 @@ const restaurarSessao = async () => {
   if (!token) return atualizarInterfaceSessao();
   try {
     usuario = await api('/auth/me');
-  } catch {
-    token = null;
-    localStorage.removeItem(CHAVE_TOKEN);
+  } catch (erro) {
+    // Só descarta o token se a API disser que ele não vale mais (401).
+    // Se a API estiver fora do ar, o token fica guardado para a próxima tentativa.
+    if (ehNaoAutorizado(erro)) {
+      token = null;
+      localStorage.removeItem(CHAVE_TOKEN);
+    }
   }
   atualizarInterfaceSessao();
 };
@@ -303,7 +307,10 @@ const carregarItens = async () => {
           <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Tentar novamente
         </button>
       </div>`;
-    $('#btn-tentar-novamente').addEventListener('click', carregarItens);
+    $('#btn-tentar-novamente').addEventListener('click', () => {
+      if (token && !usuario) restaurarSessao(); // a API pode ter voltado: tenta recuperar a sessão também
+      carregarItens();
+    });
   }
 };
 
