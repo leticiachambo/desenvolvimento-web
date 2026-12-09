@@ -49,6 +49,7 @@ let usuario = null;          // { id, nome, email } quando logado
 let itens = [];              // último resultado da listagem
 let itemEmEdicao = null;     // item sendo editado (null = novo)
 let itemParaExcluir = null;
+let ultimaBusca = 0;         // número da listagem mais recente (para ignorar respostas atrasadas)
 
 /* =========================================================
    Utilitários
@@ -279,15 +280,20 @@ const montarQuery = () => {
 };
 
 const carregarItens = async () => {
+  const estaBusca = ++ultimaBusca;
   listaItens.innerHTML = '';
   contador.textContent = '';
   estadoLista.innerHTML = htmlCarregando('Carregando catálogo...');
   try {
-    itens = await api(`/itens?${montarQuery()}`);
+    const resultado = await api(`/itens?${montarQuery()}`);
+    // Se outra busca começou enquanto esta esperava, a resposta está desatualizada
+    if (estaBusca !== ultimaBusca) return;
+    itens = resultado;
     estadoLista.innerHTML = '';
     renderizarCards();
     atualizarSugestoesImagem();
   } catch (erro) {
+    if (estaBusca !== ultimaBusca) return;
     itens = [];
     estadoLista.innerHTML = `
       <div class="alert alert-danger text-center py-4" role="alert">
