@@ -32,5 +32,8 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`API rodando em http://localhost:${PORT}`);
+  if (!process.env.JWT_SECRET) {
+    console.error('\n⚠️  JWT_SECRET está vazio no arquivo .env — o login não vai funcionar.\n');
+  }
   testarConexao();
 });
