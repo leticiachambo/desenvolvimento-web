@@ -48,9 +48,14 @@ export const listar = async (req, res) => {
     const ordem = req.query.ordem === 'desc' ? 'DESC' : 'ASC'; // lista fechada (ORDER BY não aceita "?")
     const params = [busca, busca];
     let filtroCategoria = '';
-    if (req.query.categoria) {
+    const { categoria } = req.query;
+    if (categoria) {
+      // Só aceita uma categoria da lista (?categoria=A&categoria=B chega como vetor e também é recusado)
+      if (!CATEGORIAS.includes(categoria)) {
+        return res.status(400).json({ erro: `categoria deve ser uma destas: ${CATEGORIAS.join(', ')}` });
+      }
       filtroCategoria = 'AND i.categoria = ?';
-      params.push(req.query.categoria);
+      params.push(categoria);
     }
     const [linhas] = await db.query(
       `SELECT ${CAMPOS} FROM itens i JOIN usuarios u ON u.id = i.usuario_id

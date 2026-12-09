@@ -189,7 +189,7 @@ URL base: `http://localhost:3000`. 🔒 = exige o cabeçalho `Authorization: Bea
 | `POST /auth/registro` | Cria uma conta (`nome`, `email`, `senha`) e devolve `{ token, usuario }` | 201, 400, 409, 500 |
 | `POST /auth/login` | Confere e-mail e senha no banco e devolve `{ token, usuario }` | 200, 400, 401, 500 |
 | `GET /auth/me` 🔒 | Devolve o usuário do token (usado para restaurar a sessão) | 200, 401, 500 |
-| `GET /itens?busca=…&categoria=…&ordem=asc\|desc` | Lista os itens. A busca (`LIKE ?` em título e resumo), o filtro e a ordenação (`ORDER BY titulo`) são feitos **no SQL** | 200, 500 |
+| `GET /itens?busca=…&categoria=…&ordem=asc\|desc` | Lista os itens. A busca (`LIKE ?` em título e resumo), o filtro e a ordenação (`ORDER BY titulo`) são feitos **no SQL** | 200, 400, 500 |
 | `GET /itens/:id` | Busca um item | 200, 404, 500 |
 | `POST /itens` 🔒 | Cria um item. O dono vem do token (`req.usuario.id`) | 201, 400, 401, 500 |
 | `PUT /itens/:id` 🔒 | Atualiza um item (só o dono) | 200, 400, 401, 403, 404, 500 |
